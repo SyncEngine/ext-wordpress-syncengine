@@ -40,6 +40,13 @@ class Client
 		delete_transient( 'syncengine_api_endpoints' );
 	}
 
+	/**
+	 * SyncEngine endpoint names are slugs; anything else could change the API path.
+	 */
+	public static function isValidEndpointName( $endpoint ) {
+		return 1 === preg_match( '/^[A-Za-z0-9_-]+$/', (string) $endpoint );
+	}
+
 	private function getEndpointStatusCacheKey( $endpoint ) {
 		return 'syncengine_api_endpoint_status_' . md5( trim( (string) $endpoint, '/' ) );
 	}
@@ -185,7 +192,7 @@ class Client
 
 	public function getEndpointStatus( $endpoint, $refresh = false ) {
 		$endpoint = trim( (string) $endpoint, '/' );
-		if ( '' === $endpoint ) {
+		if ( ! self::isValidEndpointName( $endpoint ) ) {
 			return [ 'success' => false, 'error' => 'Invalid endpoint.', 'status' => 'unknown' ];
 		}
 
@@ -247,7 +254,7 @@ class Client
 		$endpoint = trim( (string) $endpoint, '/' );
 		$action = trim( (string) $action, '/' );
 
-		if ( '' === $endpoint ) {
+		if ( ! self::isValidEndpointName( $endpoint ) ) {
 			return [ 'success' => false, 'error' => 'Invalid endpoint.' ];
 		}
 

@@ -11,6 +11,7 @@ use SyncEngine\WordPress\Service\Singleton;
 class AdminController extends Singleton
 {
 	const CAPABILITY = 'syncengine';
+	const ACTION_NONCE = 'syncengine_admin_action';
 
 	protected $option_name = 'syncengine';
 
@@ -19,17 +20,34 @@ class AdminController extends Singleton
 		add_action( 'admin_init', [ $this, 'action_admin_init' ] );
 	}
 
-	public function action_admin_menu() {
+	public function get_capability() {
 		$cap = self::CAPABILITY;
 		if ( ! is_multisite() && ! current_user_can( $cap ) ) {
 			$cap = 'manage_options';
 		}
 
+		return $cap;
+	}
+
+	/**
+	 * Admin action link (GET) protected with a nonce. Escape with esc_url() on output.
+	 */
+	public function get_action_url( $arg, $value, $url ) {
+		return add_query_arg( [ $arg => $value, '_wpnonce' => wp_create_nonce( self::ACTION_NONCE ) ], $url );
+	}
+
+	public function is_valid_action_request() {
+		$nonce = isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : '';
+
+		return $nonce && wp_verify_nonce( $nonce, self::ACTION_NONCE ) && current_user_can( $this->get_capability() );
+	}
+
+	public function action_admin_menu() {
 		add_submenu_page(
 			'tools.php',
 			__( 'SyncEngine', 'syncengine' ),
 			__( 'SyncEngine', 'syncengine' ),
-			$cap,
+			$this->get_capability(),
 			'syncengine',
 			[ $this, 'page' ],
 		);
@@ -120,22 +138,20 @@ class AdminController extends Singleton
 	public function page() {
 		$settings = get_option( $this->option_name );
 		$result = null;
-		$url = remove_query_arg( 'settings-updated' );
+		$url = remove_query_arg( [ 'settings-updated', '_wpnonce', 'refresh', 'execute_endpoint', 'clear_dispatch_log' ] );
 		$api = ClientService::get_instance()->getClient() ?? new Client( '', '', [] );
+		$validAction = $this->is_valid_action_request();
 
-		if ( ! empty( $_GET['refresh'] ) || ! empty( $_GET['settings-updated'] ) ) {
+		if ( ( $validAction && ! empty( $_GET['refresh'] ) ) || ! empty( $_GET['settings-updated'] ) ) {
 			$api->clearCache();
-			$url = remove_query_arg( 'refresh', $url );
 		}
 
-		if ( ! empty( $_GET['execute_endpoint'] ) ) {
-			$result = $api->executeEndpoint( $_GET['execute_endpoint'] );
-			$url = remove_query_arg( 'execute_endpoint', $url );
+		if ( $validAction && ! empty( $_GET['execute_endpoint'] ) ) {
+			$result = $api->executeEndpoint( sanitize_text_field( wp_unslash( $_GET['execute_endpoint'] ) ) );
 		}
 
-		if ( ! empty( $_GET['clear_dispatch_log'] ) ) {
+		if ( $validAction && ! empty( $_GET['clear_dispatch_log'] ) ) {
 			DispatchLogService::get_instance()->clearLog();
-			$url = remove_query_arg( 'clear_dispatch_log', $url );
 		}
 
 		$context = (object) [
@@ -168,7 +184,7 @@ class AdminController extends Singleton
 		?>
 		<div class="wrap">
 			<h1>
-				<img src="<?= \SyncEngine::get_url() . 'assets/img/icon.svg' ?>" alt="SyncEngine" style="width: 1.2em; height: 1.2em; display: inline-block; vertical-align: bottom; margin-right: .2em;"/>
+				<img src="<?= esc_url( \SyncEngine::get_url() . 'assets/img/icon.svg' ) ?>" alt="SyncEngine" style="width: 1.2em; height: 1.2em; display: inline-block; vertical-align: bottom; margin-right: .2em;"/>
 				<?= __( 'SyncEngine', 'syncengine' ) ?>
 			</h1>
 
@@ -189,7 +205,7 @@ class AdminController extends Singleton
 				</form>
 
 				<p><strong><?= esc_html__( 'Status:', 'syncengine' ) ?></strong> <?= esc_html( (string) $status ) ?></p>
-				<p><a class="button" href="<?= add_query_arg( 'refresh', true, $url ) ?>"><?= esc_html__( 'Refresh', 'syncengine' ) ?></a></p>
+				<p><a class="button" href="<?= esc_url( $this->get_action_url( 'refresh', 1, $url ) ) ?>"><?= esc_html__( 'Refresh', 'syncengine' ) ?></a></p>
 
 				<?php if ( $api->isOnline() && $endpoints ): ?>
 					<div>
@@ -214,7 +230,7 @@ class AdminController extends Singleton
 										<td class="syncengine-trace-cell"></td>
 										<td>
 											<button class="button syncengine-load-status-btn" type="button" data-endpoint="<?= esc_attr( $endpointSlug ) ?>" data-nonce="<?= esc_attr( $nonce ) ?>"><?= esc_html__( 'Load status', 'syncengine' ) ?></button>
-											<a class="button" href="<?= add_query_arg( 'execute_endpoint', $endpointSlug, $url ) ?>"><?= esc_html__( 'Execute', 'syncengine' ) ?></a>
+											<a class="button" href="<?= esc_url( $this->get_action_url( 'execute_endpoint', $endpointSlug, $url ) ) ?>"><?= esc_html__( 'Execute', 'syncengine' ) ?></a>
 										</td>
 									</tr>
 								<?php endforeach; ?>
@@ -227,7 +243,7 @@ class AdminController extends Singleton
 					<div style="margin-top: 1em;">
 						<h2><?= __( 'Execute Results', 'syncengine' ) ?></h2>
 						<div class="code" style="background: #fff; padding: 1em;">
-							<pre style="margin: 0"><?= json_encode( $result, JSON_PRETTY_PRINT ) ?></pre>
+							<pre style="margin: 0"><?= esc_html( (string) wp_json_encode( $result, JSON_PRETTY_PRINT ) ) ?></pre>
 						</div>
 					</div>
 				<?php endif; ?>
@@ -236,7 +252,7 @@ class AdminController extends Singleton
 			<div id="syncengine-tab-debug" class="syncengine-tab-panel" data-syncengine-tab-panel="debug" style="display:none;">
 				<div style="margin-top: 1em;">
 					<h2><?= __( 'Trigger Debug', 'syncengine' ) ?></h2>
-					<p><a class="button" href="<?= add_query_arg( 'clear_dispatch_log', true, $url ) ?>"><?= __( 'Clear Dispatch Log', 'syncengine' ) ?></a></p>
+					<p><a class="button" href="<?= esc_url( $this->get_action_url( 'clear_dispatch_log', 1, $url ) ) ?>"><?= __( 'Clear Dispatch Log', 'syncengine' ) ?></a></p>
 
 					<div class="code" style="background: #fff; padding: 1em; margin-bottom: 1em;">
 						<h3 style="margin-top: 0;"><?= __( 'Recent Dispatches (latest 25)', 'syncengine' ) ?></h3>
@@ -580,6 +596,10 @@ class AdminController extends Singleton
 	public function ajax_get_endpoint_status() {
 		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( $_POST['nonce'], 'syncengine_get_endpoint_status' ) ) {
 			wp_send_json_error( [ 'message' => __( 'Security check failed.', 'syncengine' ) ], 403 );
+		}
+
+		if ( ! current_user_can( $this->get_capability() ) ) {
+			wp_send_json_error( [ 'message' => __( 'Sorry, you are not allowed to do that.', 'syncengine' ) ], 403 );
 		}
 
 		if ( ! isset( $_POST['endpoint'] ) ) {
