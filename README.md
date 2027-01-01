@@ -201,6 +201,8 @@ The following query parameters are added to all post type, taxonomy, user, and a
 | `meta_value` | Filter by meta value |
 | `meta_compare` | Comparison operator for meta value |
 
+These params require an authenticated request from a user who may edit the post type (`edit_posts` cap of the type), manage the taxonomy (`manage_terms`) or list users (`list_users`). Otherwise the request fails with `rest_forbidden_meta_query` (401/403). Override with the `syncengine_rest_query_meta_allowed` filter (`$allowed, $object_type, $request`).
+
 ---
 
 ## Developer Filters
