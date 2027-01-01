@@ -41,7 +41,20 @@ class SyncEngine
 	}
 
 	protected function __construct() {
-		include_once "vendor/autoload.php";
+		if ( is_readable( __DIR__ . '/vendor/autoload.php' ) ) {
+			include_once __DIR__ . '/vendor/autoload.php';
+		} else {
+			// No Composer install (e.g. a git checkout or GitHub zip): the plugin has no dependencies, so autoload src/ directly.
+			spl_autoload_register( function ( $class ) {
+				$prefix = 'SyncEngine\\WordPress\\';
+				if ( 0 === strncmp( $class, $prefix, strlen( $prefix ) ) ) {
+					$file = __DIR__ . '/src/' . str_replace( '\\', '/', substr( $class, strlen( $prefix ) ) ) . '.php';
+					if ( is_readable( $file ) ) {
+						require $file;
+					}
+				}
+			} );
+		}
 
 		self::$dir = plugin_dir_path( __FILE__ );
 		self::$url = plugin_dir_url( __FILE__ );
