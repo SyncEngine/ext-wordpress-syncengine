@@ -27,7 +27,7 @@ class RestRoute extends Singleton
 			[
 				'methods'             => 'POST',
 				'callback'            => [ $this, 'refreshCallback' ],
-				'permission_callback' => '__return_true',
+				'permission_callback' => [ $this, 'refreshPermission' ],
 			]
 		);
 	}
@@ -37,6 +37,18 @@ class RestRoute extends Singleton
 			'success' => true,
 			'status'  => 'active',
 		];
+	}
+
+	public function refreshPermission() {
+		if ( is_user_logged_in() || apply_filters( 'syncengine_refresh_allow_anonymous', false ) ) {
+			return true;
+		}
+
+		return new \WP_Error(
+			'rest_forbidden',
+			__( 'Authentication is required to refresh.', 'syncengine' ),
+			[ 'status' => rest_authorization_required_code() ]
+		);
 	}
 
 	public function refreshCallback( $request = null ) {
