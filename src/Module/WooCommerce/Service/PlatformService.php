@@ -24,6 +24,9 @@ class PlatformService extends AbstractPlatformService
 	const TRIGGER_NEW_PRODUCT_VARIATION = 'new_product_variation';
 	const TRIGGER_UPDATED_PRODUCT_VARIATION = 'updated_product_variation';
 	const TRIGGER_DELETED_PRODUCT_VARIATION = 'deleted_product_variation';
+	const TRIGGER_NEW_PRODUCT_ATTRIBUTE_TERM = 'new_product_attribute_term';
+	const TRIGGER_UPDATED_PRODUCT_ATTRIBUTE_TERM = 'updated_product_attribute_term';
+	const TRIGGER_DELETED_PRODUCT_ATTRIBUTE_TERM = 'deleted_product_attribute_term';
 
 	/**
 	 * @return array<int, string>
@@ -45,6 +48,9 @@ class PlatformService extends AbstractPlatformService
 			self::TRIGGER_NEW_PRODUCT_VARIATION,
 			self::TRIGGER_UPDATED_PRODUCT_VARIATION,
 			self::TRIGGER_DELETED_PRODUCT_VARIATION,
+			self::TRIGGER_NEW_PRODUCT_ATTRIBUTE_TERM,
+			self::TRIGGER_UPDATED_PRODUCT_ATTRIBUTE_TERM,
+			self::TRIGGER_DELETED_PRODUCT_ATTRIBUTE_TERM,
 		];
 	}
 
@@ -68,6 +74,9 @@ class PlatformService extends AbstractPlatformService
 			'SyncEngine/WooCommerceRestV3:NewProductVariation' => self::TRIGGER_NEW_PRODUCT_VARIATION,
 			'SyncEngine/WooCommerceRestV3:UpdatedProductVariation' => self::TRIGGER_UPDATED_PRODUCT_VARIATION,
 			'SyncEngine/WooCommerceRestV3:DeletedProductVariation' => self::TRIGGER_DELETED_PRODUCT_VARIATION,
+			'SyncEngine/WooCommerceRestV3:NewProductAttributeTerm' => self::TRIGGER_NEW_PRODUCT_ATTRIBUTE_TERM,
+			'SyncEngine/WooCommerceRestV3:UpdatedProductAttributeTerm' => self::TRIGGER_UPDATED_PRODUCT_ATTRIBUTE_TERM,
+			'SyncEngine/WooCommerceRestV3:DeletedProductAttributeTerm' => self::TRIGGER_DELETED_PRODUCT_ATTRIBUTE_TERM,
 		];
 	}
 

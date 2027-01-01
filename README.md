@@ -289,5 +289,10 @@ When WooCommerce is active, the plugin registers additional triggers for all maj
 | Coupon | New | `SyncEngine/WooCommerceRestV3:NewCoupon` |
 | Coupon | Updated | `SyncEngine/WooCommerceRestV3:UpdatedCoupon` |
 | Coupon | Deleted | `SyncEngine/WooCommerceRestV3:DeletedCoupon` |
+| Product attribute term | New | `SyncEngine/WooCommerceRestV3:NewProductAttributeTerm` |
+| Product attribute term | Updated | `SyncEngine/WooCommerceRestV3:UpdatedProductAttributeTerm` |
+| Product attribute term | Deleted | `SyncEngine/WooCommerceRestV3:DeletedProductAttributeTerm` |
 
 Payloads match the WooCommerce REST API response shape (`GET /wp-json/wc/v3/{resource}/{id}` with `context=edit`).
+
+Attribute term events fire for terms of global attribute taxonomies (`pa_*`). Their `data` is the `products/attributes/{attribute_id}/terms/{id}` response plus `attribute_id`, and `request` also carries `attribute_id` and `taxonomy`. The delete payload is collected before the term is removed.

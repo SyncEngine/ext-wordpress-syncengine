@@ -64,6 +64,26 @@ class WooCommerceRestPayloadService extends Singleton
 		return $this->getCouponFallback( $coupon_id );
 	}
 
+	/**
+	 * Attribute term as returned by wc/v3/products/attributes/{attribute_id}/terms/{id}, plus attribute_id
+	 * (the REST response has no parent ID, SyncEngine needs it to address the term).
+	 */
+	public function getProductAttributeTermData( int $attribute_id, int $term_id, string $taxonomy = '' ): array {
+		$data = null;
+		if ( $attribute_id > 0 ) {
+			$route = '/' . self::REST_NAMESPACE . '/products/attributes/' . $attribute_id . '/terms/' . $term_id;
+			$data  = $this->requestRestData( $route );
+		}
+
+		if ( ! is_array( $data ) ) {
+			$data = $this->getProductAttributeTermFallback( $term_id, $taxonomy );
+		}
+
+		$data['attribute_id'] = $attribute_id;
+
+		return $data;
+	}
+
 	// -------------------------------------------------------------------------
 	// Internal REST request
 	// -------------------------------------------------------------------------
@@ -217,6 +237,22 @@ class WooCommerceRestPayloadService extends Singleton
 			'display_name'  => (string) $user->display_name,
 			'user_nicename' => (string) $user->user_nicename,
 			'roles'         => array_values( (array) $user->roles ),
+		];
+	}
+
+	private function getProductAttributeTermFallback( int $term_id, string $taxonomy ): array {
+		$term = get_term( $term_id, $taxonomy );
+		if ( ! $term instanceof \WP_Term ) {
+			return [ 'id' => $term_id ];
+		}
+
+		return [
+			'id'          => (int) $term->term_id,
+			'name'        => $term->name,
+			'slug'        => $term->slug,
+			'description' => $term->description,
+			'menu_order'  => (int) get_term_meta( $term->term_id, 'order', true ),
+			'count'       => (int) $term->count,
 		];
 	}
 

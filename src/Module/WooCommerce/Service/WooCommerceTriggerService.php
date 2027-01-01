@@ -36,6 +36,11 @@ class WooCommerceTriggerService extends Singleton
 		add_action( 'woocommerce_update_product_variation', [ $this, 'action_woocommerce_update_product_variation' ], 20, 1 );
 		add_action( 'woocommerce_before_delete_product_variation', [ $this, 'action_woocommerce_before_delete_product_variation' ], 20, 1 );
 
+		// Attribute terms are terms of the pa_* taxonomies; delete data is collected before the term is gone.
+		add_action( 'created_term', [ $this, 'action_created_term' ], 20, 3 );
+		add_action( 'edited_term', [ $this, 'action_edited_term' ], 20, 3 );
+		add_action( 'pre_delete_term', [ $this, 'action_pre_delete_term' ], 20, 2 );
+
 		// Fallback for stores where WC-specific before_delete hooks are absent (e.g. legacy
 		// order storage) or skipped by third-party plugins. Runs at priority 5 so WC-specific
 		// hooks at priority 20 still win; the shared queue deduplicates if both fire.
@@ -237,6 +242,56 @@ class WooCommerceTriggerService extends Singleton
 		);
 	}
 
+	public function action_created_term( $term_id, $tt_id, $taxonomy ) {
+		$this->queueAttributeTermTrigger( PlatformService::TRIGGER_NEW_PRODUCT_ATTRIBUTE_TERM, (int) $term_id, (string) $taxonomy, 'created_term' );
+	}
+
+	public function action_edited_term( $term_id, $tt_id, $taxonomy ) {
+		$this->queueAttributeTermTrigger( PlatformService::TRIGGER_UPDATED_PRODUCT_ATTRIBUTE_TERM, (int) $term_id, (string) $taxonomy, 'edited_term' );
+	}
+
+	public function action_pre_delete_term( $term_id, $taxonomy ) {
+		$attribute_id = $this->getAttributeId( (string) $taxonomy );
+		if ( $attribute_id <= 0 ) {
+			return;
+		}
+
+		$term_id = (int) $term_id;
+		$this->queueTrigger(
+			PlatformService::TRIGGER_DELETED_PRODUCT_ATTRIBUTE_TERM,
+			$term_id,
+			'pre_delete_term',
+			[ 'attribute_id' => $attribute_id, 'taxonomy' => (string) $taxonomy ],
+			WooCommerceRestPayloadService::get_instance()->getProductAttributeTermData( $attribute_id, $term_id, (string) $taxonomy )
+		);
+	}
+
+	private function queueAttributeTermTrigger( string $trigger, int $term_id, string $taxonomy, string $event ): void
+	{
+		$attribute_id = $this->getAttributeId( $taxonomy );
+		if ( $attribute_id <= 0 ) {
+			return;
+		}
+
+		$this->queueTrigger( $trigger, $term_id, $event, [ 'attribute_id' => $attribute_id, 'taxonomy' => $taxonomy ] );
+	}
+
+	/**
+	 * Global attribute ID of a pa_* taxonomy, 0 for other taxonomies.
+	 */
+	private function getAttributeId( string $taxonomy ): int
+	{
+		if ( ! function_exists( 'taxonomy_is_product_attribute' ) || ! function_exists( 'wc_attribute_taxonomy_id_by_name' ) ) {
+			return 0;
+		}
+
+		if ( ! taxonomy_is_product_attribute( $taxonomy ) ) {
+			return 0;
+		}
+
+		return (int) wc_attribute_taxonomy_id_by_name( $taxonomy );
+	}
+
 	public function action_shutdown_dispatch_queued_triggers() {
 		if ( empty( $this->pendingTriggers ) ) {
 			return;
@@ -258,7 +313,7 @@ class WooCommerceTriggerService extends Singleton
 			$payload = [
 				'id'      => $id,
 				'event'   => $event,
-				'data'    => $this->getQueuedData( $trigger, $id ),
+				'data'    => $item['data'] ?? $this->getQueuedData( $trigger, $id, $request ),
 				'request' => array_merge( $request, [
 					'queued' => true,
 					'flush_hook' => 'shutdown',
@@ -269,7 +324,7 @@ class WooCommerceTriggerService extends Singleton
 		}
 	}
 
-	private function queueTrigger( string $trigger, int $id, string $event, array $request = [] ): void
+	private function queueTrigger( string $trigger, int $id, string $event, array $request = [], ?array $data = null ): void
 	{
 		if ( $id <= 0 || '' === $trigger || '' === $event ) {
 			return;
@@ -285,9 +340,12 @@ class WooCommerceTriggerService extends Singleton
 			'event'   => $event,
 			'request' => $request,
 		];
+		if ( null !== $data ) {
+			$this->pendingTriggers[ $key ]['data'] = $data;
+		}
 	}
 
-	private function getQueuedData( string $trigger, int $id ): array
+	private function getQueuedData( string $trigger, int $id, array $request = [] ): array
 	{
 		$svc = WooCommerceRestPayloadService::get_instance();
 
@@ -307,6 +365,9 @@ class WooCommerceTriggerService extends Singleton
 			PlatformService::TRIGGER_NEW_PRODUCT_VARIATION,
 			PlatformService::TRIGGER_UPDATED_PRODUCT_VARIATION,
 			PlatformService::TRIGGER_DELETED_PRODUCT_VARIATION => $svc->getProductVariationData( $id ),
+			PlatformService::TRIGGER_NEW_PRODUCT_ATTRIBUTE_TERM,
+			PlatformService::TRIGGER_UPDATED_PRODUCT_ATTRIBUTE_TERM,
+			PlatformService::TRIGGER_DELETED_PRODUCT_ATTRIBUTE_TERM => $svc->getProductAttributeTermData( (int) ( $request['attribute_id'] ?? 0 ), $id, (string) ( $request['taxonomy'] ?? '' ) ),
 			default => [ 'id' => $id ],
 		};
 	}
