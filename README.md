@@ -103,7 +103,7 @@ The plugin automatically detects and triggers SyncEngine automations for the fol
 | Updated user | `profile_update` | `SyncEngine/WordpressRestV2:UpdatedUser` |
 | Deleted user | `deleted_user` | `SyncEngine/WordpressRestV2:DeletedUser` |
 
-Post revisions and autosaves are skipped. Payloads include an `id`, an `event` string, a `data` object (with meta), and a `request` object with raw hook arguments.
+Post revisions and autosaves are skipped. Payloads include an `id`, an `event` string, a `data` object (with meta), and a `request` object with raw hook arguments. Password (hashes), activation keys, session tokens and application passwords are stripped from user data.
 
 ### Discovery
 

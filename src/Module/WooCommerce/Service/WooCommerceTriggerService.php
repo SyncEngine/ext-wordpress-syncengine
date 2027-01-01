@@ -71,6 +71,11 @@ class WooCommerceTriggerService extends Singleton
 	}
 
 	public function action_woocommerce_created_customer( $customer_id, $new_customer_data = [], $password_generated = false ) {
+		// Holds the plaintext password.
+		if ( is_array( $new_customer_data ) ) {
+			unset( $new_customer_data['user_pass'] );
+		}
+
 		$this->queueTrigger(
 			PlatformService::TRIGGER_NEW_CUSTOMER,
 			(int) $customer_id,

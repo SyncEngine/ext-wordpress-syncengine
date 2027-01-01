@@ -73,7 +73,7 @@ class WordPressCoreRestPayloadService extends Singleton
 			'roles'        => array_values( (array) $user->roles ),
 		];
 
-		$data['meta'] = get_user_meta( $user_id );
+		$data['meta'] = array_diff_key( (array) get_user_meta( $user_id ), array_flip( WordPressCoreTriggerService::SECRET_KEYS ) );
 
 		return $data;
 	}
