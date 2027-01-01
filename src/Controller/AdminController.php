@@ -525,7 +525,10 @@ class AdminController extends Singleton
 		$existing = (array) get_option( $this->option_name, [] );
 
 		$existing['api'] = $this->sanitize_api_settings( (array) ( $settings['api'] ?? [] ), (array) ( $existing['api'] ?? [] ) );
-		$existing['hooks'] = $this->sanitize_hooks_settings( (array) ( $settings['hooks'] ?? [] ) );
+		// Each admin form only posts its own part; keep the other part as stored.
+		if ( isset( $settings['hooks'] ) ) {
+			$existing['hooks'] = $this->sanitize_hooks_settings( (array) $settings['hooks'] );
+		}
 
 		return $existing;
 	}
