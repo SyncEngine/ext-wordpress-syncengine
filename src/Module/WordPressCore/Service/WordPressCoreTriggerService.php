@@ -6,6 +6,9 @@ use SyncEngine\WordPress\Service\Singleton;
 
 class WordPressCoreTriggerService extends Singleton
 {
+	// Never sent to SyncEngine (password hash, reset key, session and application password hashes).
+	const SECRET_KEYS = [ 'user_pass', 'user_activation_key', 'session_tokens', '_application_passwords' ];
+
 	public function register() {
 		add_action( 'wp_after_insert_post', [ $this, 'action_wp_after_insert_post' ], 20, 4 );
 		add_action( 'before_delete_post', [ $this, 'action_before_delete_post' ], 20, 2 );
@@ -163,7 +166,7 @@ class WordPressCoreTriggerService extends Singleton
 			'data' => $this->getPayloadDataService()->getUserData( $user_id ),
 			'request' => [
 				'id' => $user_id,
-				'old_user_data' => is_object( $old_user_data ) ? (array) $old_user_data : [],
+				'old_user_data' => is_object( $old_user_data ) ? $this->normalizeValue( $old_user_data ) : [],
 			],
 		];
 
@@ -258,6 +261,9 @@ class WordPressCoreTriggerService extends Singleton
 		if ( is_array( $value ) ) {
 			$normalized = [];
 			foreach ( $value as $key => $item ) {
+				if ( in_array( $key, self::SECRET_KEYS, true ) ) {
+					continue;
+				}
 				$normalized[ $key ] = $this->normalizeValue( $item, $depth + 1 );
 			}
 
