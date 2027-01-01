@@ -62,6 +62,9 @@ class AdminController extends Singleton
 			]
 		);
 
+		// options.php requires manage_options unless the option group says otherwise: use the same cap as the screen.
+		add_filter( 'option_page_capability_syncengine', [ $this, 'get_capability' ] );
+
 		$this->register_section_api();
 		$this->register_section_hooks();
 	}
